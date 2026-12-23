@@ -1,0 +1,33 @@
+name: Compilar IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar el modelo de resolución
+        run: |
+          curl -fL -o modelo.zip https://huggingface.co/mlboydaisuke/coreml-zoo/resolve/main/realesrgan/RealESRGAN_x4.mlpackage.zip
+          echo "5fd9d7ea7e6187ffb53a1125d5b20f3e76503e89f994aebf189d965977afdda5  modelo.zip" | shasum -a 256 -c -
+          unzip -q modelo.zip -d FotoNitida
+
+      - name: Compilar sin firma
+        run: |
+          xcodebuild -project FotoNitida.xcodeproj -target FotoNitida -configuration Release \
+            -sdk iphoneos CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/build" build
+
+      - name: Empaquetar IPA
+        run: |
+          mkdir Payload
+          cp -R build/Release-iphoneos/FotoNitida.app Payload/
+          zip -qr FotoNitida.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FotoNitida-ipa
+          path: FotoNitida.ipa
